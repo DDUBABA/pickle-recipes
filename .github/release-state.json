@@ -15,7 +15,8 @@
     13,
     14,
     15,
-    17
+    17,
+    16
   ],
   "items": {
     "smartthings-device-control": {
@@ -34,6 +35,23 @@
       "hash": "eabb0562a58848bcc5fd14bcff0c9642c5f4ec54d3a4adfcb50ab57bafc7ce97",
       "createdAt": "2026-11-17T10:20:54Z",
       "updatedAt": "2026-11-17T10:20:54Z"
+    },
+    "saram-api": {
+      "version": "1.0",
+      "releases": [
+        {
+          "version": "1.0",
+          "baseVersion": null,
+          "date": "2026-12-13T17:31:28Z",
+          "type": "new",
+          "summary": "사람API 커넥터 추가: 가게 전화 문의·예약과 현장 확인을 사람에게 맡기기 (비공식)",
+          "submittedBy": "Raymoon",
+          "prNumber": 16
+        }
+      ],
+      "hash": "d5bfdec7343e2136b91f1dd4875dd74e5a0f113ea4d4e5115d13b7384f02f9f2",
+      "createdAt": "2026-12-13T17:31:28Z",
+      "updatedAt": "2026-12-13T17:31:28Z"
     }
   },
   "bridges": {
