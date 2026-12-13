@@ -18,8 +18,16 @@ def check(file):
                 raise ValueError(f"{file}: prohibited import")
         if isinstance(node, ast.Name) and node.id in DENIED_NAMES:
             raise ValueError(f"{file}: prohibited dynamic capability")
-        if isinstance(node, ast.Attribute) and (node.attr in DENIED_NAMES or node.attr.startswith("__")):
-            raise ValueError(f"{file}: prohibited attribute")
+        if isinstance(node, ast.Attribute):
+            # super().__init__(...) is the only permitted dunder attribute access.
+            is_super_init = (
+                node.attr == "__init__"
+                and isinstance(node.value, ast.Call)
+                and isinstance(node.value.func, ast.Name)
+                and node.value.func.id == "super"
+            )
+            if node.attr in DENIED_NAMES or (node.attr.startswith("__") and not is_super_init):
+                raise ValueError(f"{file}: prohibited attribute")
     with tempfile.TemporaryDirectory() as scratch:
         py_compile.compile(str(file), cfile=str(pathlib.Path(scratch) / "compiled.pyc"), doraise=True)
 
