@@ -16,7 +16,8 @@
     14,
     15,
     17,
-    16
+    16,
+    18
   ],
   "items": {
     "smartthings-device-control": {
@@ -37,8 +38,17 @@
       "updatedAt": "2026-11-17T10:20:54Z"
     },
     "saram-api": {
-      "version": "1.0",
+      "version": "1.1",
       "releases": [
+        {
+          "version": "1.1",
+          "baseVersion": "1.0",
+          "date": "2026-12-27T11:23:24Z",
+          "type": "patch",
+          "summary": "커넥터 0.4.0: 장소를 말한 그대로 보내고 정확한 장소는 사용자가 텔레그램에서 고름. 이전 버전으로는 장소 찾기와 맡기기가 되지 않음",
+          "submittedBy": "Raymoon",
+          "prNumber": 18
+        },
         {
           "version": "1.0",
           "baseVersion": null,
@@ -49,9 +59,9 @@
           "prNumber": 16
         }
       ],
-      "hash": "d5bfdec7343e2136b91f1dd4875dd74e5a0f113ea4d4e5115d13b7384f02f9f2",
+      "hash": "59fcbc9d6668735149ac7cf6b931748ee01ce022cafd5aed830ea2e1dd43668b",
       "createdAt": "2026-12-13T17:31:28Z",
-      "updatedAt": "2026-12-13T17:31:28Z"
+      "updatedAt": "2026-12-27T11:23:24Z"
     }
   },
   "bridges": {
