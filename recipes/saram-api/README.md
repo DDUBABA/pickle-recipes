@@ -75,10 +75,10 @@ python3 scripts/saram.py connect-finish --wait-s 60
 | 비용 | 무료(`charged_credits: 0`) | 생성할 때 가격만큼 묶이고, 결과에 따라 청구됩니다 |
 | 서비스 시간(10:00~21:00 KST), 지원 지역, 주인 승인 | 생략 | 적용 |
 | 정책 검사 | 적용 | 적용 |
-| 장소 | 어떤 `place_id`든 가상 장소가 되고, 등록 전화번호는 고정된 가상 번호입니다(값은 [SKILL.md](https://saram-api.onrender.com/SKILL.md)의 Sandbox 절) | 실제 카카오맵 장소와 그 장소의 등록 번호 |
+| 장소 | 어떤 `query`든 가상 장소로 바로 진행됩니다. 전화번호는 고정된 가상 번호입니다(값은 [SKILL.md](https://saram-api.onrender.com/SKILL.md)의 Sandbox 절) | 작업을 만든 뒤 **주인이 텔레그램의 지도 목록에서 정확한 장소를 고릅니다** |
 | 표시 | 응답에 `sandbox: true` | `sandbox: false` |
 
-샌드박스에서는 `params.notes_for_worker`에 마커를 넣어 결과를 바꿀 수 있습니다. `[sandbox:question]`(작업자가 먼저 질문함), `[sandbox:no_answer]`, `[sandbox:closed]`, `[sandbox:unavailable]`, `[sandbox:alternative]`, `[sandbox:inaccessible]`, `[sandbox:not_found]`가 있습니다. `place_id`가 `missing`으로 시작하면 "장소 없음", `residential`로 시작하면 "주거지" 오류가 납니다.
+샌드박스에서는 `params.notes_for_worker`에 마커를 넣어 결과를 바꿀 수 있습니다. `[sandbox:question]`(작업자가 먼저 질문함), `[sandbox:no_answer]`, `[sandbox:closed]`, `[sandbox:unavailable]`, `[sandbox:alternative]`, `[sandbox:inaccessible]`, `[sandbox:not_found]`가 있습니다. `query`에 `missing`이 들어 있으면 "장소 없음", `residential`이 들어 있으면 "주거지" 오류가 납니다.
 
 ## 실행
 
@@ -93,10 +93,9 @@ python3 scripts/saram.py <명령> [옵션]
 | `connect [--email E] [--name N] [--mode live\|test]` | `POST /v1/connect` | 텔레그램 연결 링크와 확인 코드를 출력합니다. 처음 쓰는 사람은 텔레그램에서 번호 공유로 가입합니다 |
 | `connect-finish [--wait-s N]` | `POST /v1/connect/poll` | 승인되면 키를 파일에 저장합니다(출력 안 함). 최대 120초 기다립니다 |
 | `disconnect` | 없음 | 저장된 키를 지웁니다 |
-| `places QUERY` | `GET /v1/places` | 카카오맵 장소 검색. `place_id`, 이름, 등록 전화번호, 주소(무료, 분당 30회) |
 | `types` | `GET /v1/task-types` | 작업 유형별 params 스키마, 질문·사진 템플릿, 가격, 서비스 시간 |
 | `account` | `GET /v1/account` | 잔액, 예산, 한도, 승인 방식(`approval_mode`) |
-| `quote --body B` | `POST /v1/quotes` | 견적(무료). 가격, 예상 시간, 장소 확인, 정책 사전 검사. `quote_id`는 10분 동안 1회만 쓸 수 있습니다 |
+| `quote --body B` | `POST /v1/quotes` | 견적(무료). 가격, 예상 시간, 정책 사전 검사. `quote_id`는 10분 동안 1회만 쓸 수 있습니다 |
 | `create --body B [--quote-id Q] [--max-price-credits N] [--idempotency-key K]` | `POST /v1/tasks` | 사람을 고용합니다. `--quote-id`와 `--max-price-credits`는 본문에 합쳐집니다. 키를 주지 않으면 uuid4를 만들어 출력에 `idempotency_key`로 넣습니다 |
 | `status ID` | `GET /v1/tasks/{id}` | 현재 상태, 결과, 증빙(즉시 반환) |
 | `wait ID [--timeout-s N] [--known-status S]` | `GET /v1/tasks/{id}/wait` | 상태가 바뀔 때까지 최대 25초 기다립니다(기본 20초) |
@@ -137,19 +136,21 @@ python3 scripts/saram.py <명령> [옵션]
 
 피클 같은 에이전트가 이 커넥터를 쓸 때 반드시 지킬 규칙입니다. 사람API의 [SKILL.md](https://saram-api.onrender.com/SKILL.md)와 [에이전트 가이드](https://saram-api.onrender.com/docs/agent-guide.md)를 따릅니다.
 
-1. **온라인으로 되면 쓰지 않습니다.** 업장 웹사이트나 네이버·카카오·캐치테이블 예약으로 할 수 있으면 그쪽을 먼저 씁니다.
-2. **카카오맵에 등록된 업장·공공장소만 대상으로 합니다.**
-   - `params.place`는 `{"provider": "kakao", "place_id": "…", "name": "카카오맵에 표시된 이름"}`으로 씁니다.
-   - 사적인 개인, 가정집·주거지, 개인 휴대폰 번호(010…)는 절대 대상으로 하지 않습니다. 카카오맵 장소 ID가 없으면 이 서비스의 대상이 아닙니다.
-   - 전화 작업의 `business_phone`은 그 장소에 등록된 번호여야 합니다.
+1. **온라인에 답이 있는지 봅니다.** 문의·예약은 업장 웹사이트나 네이버·카카오·캐치테이블을 먼저 씁니다. 역 출구나 가게 앞처럼 정확한 한 지점의 지금 모습은 온라인에 거의 없으니 바로 씁니다. 공공데이터의 혼잡도는 넓은 구역 전체를 추정한 값이라 그 지점의 값이 아닙니다(구역 분위기만 필요하면 그걸로 충분합니다).
+2. **장소는 사용자가 말한 그대로 넘기고, 업장·공공장소만 대상으로 합니다.**
+   - `params.place`는 `{"query": "연남동 카멜커피"}`처럼 씁니다. 동네와 가게 이름, 또는 역 이름과 출구 번호(`강남역 11번 출구`)를 한국어로 넣습니다.
+   - 정확한 장소는 작업을 만든 뒤 주인이 텔레그램의 지도 목록에서 고릅니다. 지도 회사가 검색 결과를 AI에 넘기는 것을 허용하지 않아, API는 주소·전화번호·장소 ID를 돌려주지 않습니다.
+   - 사적인 개인, 가정집·주거지, 개인 휴대폰 번호(010…)는 절대 대상으로 하지 않습니다.
+   - 전화 작업의 `business_phone`은 가게의 공개 번호입니다. 사용자가 알려 줬거나 가게 홈페이지에서 찾았을 때만 넣고, 모르면 빼세요. 그러면 주인이 텔레그램에서 적습니다. 고른 장소에 등록된 번호와 다르면 시작되지 않습니다.
 3. **항상 `quote`를 먼저 하고, 사용자의 명시적 확인을 받은 뒤에만 `create`합니다.**
-   - 사용자에게 보여줄 것: 가격(`price_credits`, 크레딧), 업무 요약(어느 장소에, 무엇을, 언제까지, 어떤 질문을), 예상 시간(`eta_minutes`), `warnings`.
+   - 사용자에게 보여줄 것: 가격(`price_label`, 예: "120크레딧"), 업무 요약(어느 장소에, 무엇을, 언제까지, 어떤 질문을), 예상 시간(`eta_minutes`), `warnings`.
+   - 가격은 크레딧으로만 보여줍니다. 견적 카드의 합계 칸에도 "120크레딧"이라고 쓰고, 원화로 바꾸지 않습니다. 크레딧은 돈이 아니고 현금 결제도 없습니다.
    - "네, 진행해 주세요"처럼 분명한 동의가 있어야 합니다. 동의 없이, 또는 동의한 뒤 내용·가격이 바뀌었는데 다시 묻지 않고 `create`하지 않습니다.
    - `create`에는 견적과 **똑같은 본문**에 `--quote-id`와 `--max-price-credits <사용자가 동의한 금액>`을 붙입니다. 본문이 다르면 `QUOTE_MISMATCH`, 10분이 지나면 `QUOTE_EXPIRED`가 나므로 견적을 다시 받고 다시 확인합니다.
    - 샌드박스 키에서도 같은 절차를 따릅니다.
 4. **`create` 결과의 `status`에 따라 안내합니다.**
-   - `open`: 작업자 대기열에 올라갔습니다.
-   - `pending_approval`: 주인(키 소유자)의 승인이 필요합니다. **API 응답에는 승인 링크가 없습니다.** 사람API가 주인에게 텔레그램(연결된 경우)이나 주인 대시보드로 승인·거절 링크를 보냅니다. 사용자에게 받은 링크로 승인해 달라고 안내하고, 만료 시각 `data.approval.expires_at`을 알려주세요. 승인하지 않으면 만료 후 자동으로 취소됩니다. 샌드박스 키에서는 이 단계가 생략됩니다.
+   - `pending_approval`: 라이브 작업은 모두 여기서 시작합니다. 주인(키 소유자)이 텔레그램에서 장소를 고르고 승인해야 합니다. **API 응답에는 승인 링크가 없습니다.** 사람API가 주인의 텔레그램으로 장소 목록을 보냅니다. 사용자에게 텔레그램을 열어 달라고 안내하고, 만료 시각 `data.approval.expires_at`을 알려주세요. 고르지 않으면 만료 후 자동으로 취소됩니다. 샌드박스 키에서는 이 단계가 생략됩니다.
+   - `open`: 작업자 대기열에 올라갔습니다(샌드박스는 바로, 라이브는 장소를 고른 뒤).
    - `policy_review`: 운영자가 요청을 먼저 심사합니다. 기다립니다.
    - 실패하거나 시간이 초과되면 출력에 있는 `idempotency_key`로 **같은 본문**을 다시 보냅니다(`--idempotency-key K`). 그러면 중복 생성 없이 같은 작업이 돌아옵니다(`idempotent_replay: true`). 새 키로 다시 보내지 않습니다.
 5. **`wait`로 폴링합니다.**
@@ -175,7 +176,7 @@ python3 scripts/saram.py <명령> [옵션]
 
 | 상태 | `next_poll_after_s` | 에이전트가 할 일 |
 |---|---|---|
-| `pending_approval` | 60 | 주인에게 승인 링크(텔레그램 또는 대시보드)로 승인해 달라고 안내 |
+| `pending_approval` | 60 | 주인에게 텔레그램에서 장소를 고르고 승인해 달라고 안내 |
 | `open` | 60 | 기다림 |
 | `assigned` | 30 | 기다림 |
 | `in_progress` | 60(전화) / 180(현장) | 기다림 |
@@ -189,8 +190,8 @@ python3 scripts/saram.py <명령> [옵션]
 | 코드 | 할 일 |
 |---|---|
 | `INVALID_PARAMS` | `issues[].fix_hint`대로 고친 뒤 다시 시도 |
-| `PLACE_NOT_VERIFIED` | 카카오맵 업장 ID와 그 장소의 등록 번호를 사용. 주거지·개인 번호는 불가 |
-| `NO_COVERAGE` | 현장 확인은 지원 지역(`coverage_areas`)만 가능. 전화 작업은 전국 가능 |
+| `PLACE_NOT_VERIFIED` | 개인 휴대폰 번호와 주거지를 빼고, 가게의 공개 번호를 쓰거나 `business_phone`을 비움 |
+| `NO_COVERAGE` | 현장 확인은 지원 지역(`coverage_areas`)만 가능. 전화 작업은 전국 가능. 보통 주인이 텔레그램에서 장소를 고를 때 알려 줌 |
 | `POLICY_VIOLATION` | 허용되지 않는 요청. 표현만 바꿔 재시도 금지 |
 | `QUOTE_EXPIRED`, `QUOTE_USED` | 견적을 다시 받고 사용자 확인을 다시 받음 |
 | `QUOTE_MISMATCH` | 견적과 똑같은 본문으로 보내거나 다시 견적 |
@@ -206,7 +207,7 @@ python3 scripts/saram.py <명령> [옵션]
 
 ### 예시
 
-아래 명령과 본문은 2026-12-07에 샌드박스(`sk_test_` 키)에서 실제로 실행해 확인했습니다. 출력은 줄였습니다. `<업장 등록 번호>`에는 라이브면 `places` 결과의 `phone`을, 샌드박스면 SKILL.md에 적힌 가상 번호를 넣으세요. `deadline`은 **실행 시점 기준 15분 뒤부터 14일 안**이어야 하므로 날짜를 바꿔 쓰세요.
+아래 명령은 샌드박스(`sk_test_` 키) 기준이고 출력은 줄였습니다. `business_phone`은 아는 경우에만 넣습니다. `deadline`은 **실행 시점 기준 15분 뒤부터 14일 안**이어야 하므로 날짜를 바꿔 쓰세요.
 
 공통 준비:
 
@@ -223,8 +224,7 @@ cat > inquiry.json <<'JSON'
 {
   "task_type": "phone.inquiry",
   "params": {
-    "place": { "provider": "kakao", "place_id": "sandbox-1", "name": "연남동 테스트식당" },
-    "business_phone": "<업장 등록 번호>",
+    "place": { "query": "연남동 테스트식당" },
     "questions": [
       { "id": "q1", "template": "open_hours" },
       { "id": "q2", "template": "parking" }
@@ -240,8 +240,8 @@ python3 scripts/saram.py quote --body inquiry.json
 
 ```json
 { "ok": true, "data": { "quote_id": "q_01M97662F62VJC5BJ151BMRZM2", "expires_at": "2026-12-07T11:54:03+09:00",
-  "task_type": "phone.inquiry", "price_credits": 30, "eta_minutes": { "p50": 15, "p90": 40 },
-  "place": { "name": "샌드박스 장소 sandbox-1", "category": "음식점 > 한식", "...": "…" },
+  "task_type": "phone.inquiry", "price_credits": 30, "price_label": "30크레딧", "eta_minutes": { "p50": 15, "p90": 40 },
+  "place": { "query": "연남동 테스트식당" },
   "policy": { "verdict": "allow", "categories": [] }, "approval": { "mode": "auto" }, "sandbox": true, "warnings": [] } }
 ```
 
@@ -281,7 +281,7 @@ cat > site.json <<'JSON'
 {
   "task_type": "site.check",
   "params": {
-    "place": { "provider": "kakao", "place_id": "sandbox-2", "name": "연남동 테스트카페" },
+    "place": { "query": "연남동 테스트카페" },
     "questions": [
       { "id": "q1", "template": "is_open" },
       { "id": "q2", "template": "queue_count" }
@@ -305,7 +305,7 @@ python3 scripts/saram.py wait t_… --known-status open
 
 ```bash
 # business_phone에 개인 휴대폰 번호를 넣은 경우
-python3 scripts/saram.py quote --body '{"task_type":"phone.inquiry","params":{"place":{"provider":"kakao","place_id":"sandbox-1"},"business_phone":"<개인 휴대폰 번호>","questions":[{"id":"q1","template":"open_hours"}]},"deadline":"2026-12-07T18:00:00+09:00"}'
+python3 scripts/saram.py quote --body '{"task_type":"phone.inquiry","params":{"place":{"query":"연남동 테스트식당"},"business_phone":"<개인 휴대폰 번호>","questions":[{"id":"q1","template":"open_hours"}]},"deadline":"2026-12-07T18:00:00+09:00"}'
 echo $?   # 1
 ```
 
@@ -316,7 +316,7 @@ echo $?   # 1
 
 ```bash
 # 필수 필드(questions)가 빠진 경우
-python3 scripts/saram.py quote --body '{"task_type":"phone.inquiry","params":{"place":{"provider":"kakao","place_id":"sandbox-1"},"business_phone":"<업장 등록 번호>"},"deadline":"2026-12-07T18:00:00+09:00"}'
+python3 scripts/saram.py quote --body '{"task_type":"phone.inquiry","params":{"place":{"query":"연남동 테스트식당"}},"deadline":"2026-12-07T18:00:00+09:00"}'
 echo $?   # 1
 ```
 
@@ -328,7 +328,7 @@ echo $?   # 1
 
 ### 알려진 제한
 
-- **승인 링크는 API 응답에 들어 있지 않습니다.** `pending_approval` 응답에는 `approval.mode`와 `approval.expires_at`만 있습니다. 링크는 주인에게 텔레그램(연결된 경우)이나 주인 대시보드로 따로 전달됩니다.
+- **승인 링크는 API 응답에 들어 있지 않습니다.** `pending_approval` 응답에는 `approval.mode`와 `approval.expires_at`만 있습니다. 장소 목록과 승인 버튼은 주인의 텔레그램으로 갑니다. 텔레그램을 연결하지 않은 주인은 라이브 작업을 시작할 수 없습니다.
 - 이 커넥터에는 분쟁 제기(`POST /v1/tasks/{id}/disputes`)와 작업 목록(`GET /v1/tasks`) 명령이 없습니다. 필요하면 사람API의 REST나 MCP를 직접 쓰세요.
 - 피클에서 설치·연결·작업 생성·결과 확인까지 실제로 써 봤습니다(2026-12). 다른 에이전트 앱의 파일 저장 위치, 외부 네트워크 허용, 실행 시간 제한은 앱마다 다를 수 있습니다.
 
@@ -336,13 +336,15 @@ echo $?   # 1
 
 - **보내는 곳:** `SARAM_API_URL`의 호스트 한 곳에만 요청합니다. 다른 외부 호스트는 호출하지 않습니다.
 - **키:** 보안 저장소에서 주입한 `SARAM_API_KEY`, 또는 `connect`가 `~/.config/saram/credentials.json`(파일 권한 0600)에 저장한 키만 씁니다. 키는 `Authorization` 헤더로만 보내고 출력·로그에 쓰지 않습니다. 응답에 키 문자열이 섞이면 가립니다.
-- **보내는 내용:** 카카오맵 장소 ID, 그 업장의 등록 번호, 질문 템플릿, 작업자 메모뿐입니다. 사람 이름, 개인 휴대폰 번호, 집 주소는 넣지 않습니다. 서버도 개인 휴대폰 번호와 주거지를 거절합니다.
+- **보내는 내용:** 사용자가 말한 장소, 가게의 공개 번호(아는 경우), 질문 템플릿, 작업자 메모뿐입니다. 사람 이름, 개인 휴대폰 번호, 집 주소는 넣지 않습니다. 서버도 개인 휴대폰 번호와 주거지를 거절합니다.
 - **개인 프로필:** 이 커넥터는 사용자 개인 프로필 파일을 읽지 않습니다.
 - **작업자 쪽:** 작업자는 업장 공개 번호에만, 자기 휴대폰으로 전화합니다. 증빙 사진과 통화기록 캡처는 얼굴·번호판·화면 같은 곳을 가린 뒤 전달하고, 사진 링크는 1시간 뒤 만료됩니다. 돈·카드·물건은 오가지 않습니다.
 - **공유 파일:** 이 README와 `scripts/saram.py`에는 실제 키, 계정, 개인 정보가 들어 있지 않습니다.
 
 ## 변경 이력
 
+- **0.4.0 (2026-12-27):** `places` 명령을 없앴습니다. `params.place`는 `{"query": "사용자가 말한 장소"}`로 쓰고, 정확한 장소는 주인이 텔레그램에서 고릅니다. 이전 버전의 본문(`provider`, `place_id`)은 서버가 받지 않으니 새로 내려받으세요.
+- **0.3.3 (2026-12-23):** 가격을 크레딧으로만 보여주도록 안내를 고쳤습니다(견적의 `price_label`). 명령 동작은 같습니다.
 - **0.3.2 (2026-12-13):** 카탈로그 보안 검사에 맞춰 코드를 다듬었습니다. 네트워크 오류 처리에서 동적 속성 조회(`getattr`)를 빼고 `URLError.reason`을 바로 읽습니다. 안내 문장 속 명령 이름은 백틱 대신 작은따옴표로 감쌉니다. 동작은 같습니다.
 - **0.3.1 (2026-12-13):** 기본 서버 주소를 운영 서버(`https://saram-api.onrender.com`)로 바꿨습니다. 문서를 카탈로그 형식(필수 제목 6개)으로 정리했습니다.
 - **0.3.0 (2026-12-13):** `connect`에 이메일이 필요 없습니다. 출력의 `telegram_url`을 열고 번호 공유로 가입·승인합니다. 크레딧이 부족하면 `INSUFFICIENT_CREDITS` 오류에 품앗이 안내(`how_to_earn`, `earn_url`)가 들어갑니다.

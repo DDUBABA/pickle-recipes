@@ -31,7 +31,7 @@ import urllib.parse
 import urllib.request
 import uuid
 
-VERSION = "0.3.2"
+VERSION = "0.4.0"
 DEFAULT_URL = "https://saram-api.onrender.com"
 MAX_RETRY_SLEEP_S = 30  # retry once on 429/503 only if Retry-After is at most this
 HTTP_TIMEOUT_S = 60  # /wait long-polls for up to 25 s
@@ -390,8 +390,6 @@ def run(args):
         return success(api.call("GET", "/v1/task-types"))
     if cmd == "account":
         return success(api.call("GET", "/v1/account"))
-    if cmd == "places":
-        return success(api.call("GET", "/v1/places", query={"query": args.query}))
     if cmd == "quote":
         return success(api.call("POST", "/v1/quotes", load_body(args.body)))
     if cmd == "create":
@@ -448,9 +446,6 @@ def build_parser():
     sub.add_parser("types", help="GET /v1/task-types (params schemas, templates, prices)")
     sub.add_parser("account", help="GET /v1/account (balance, budget, approval mode)")
 
-    s = sub.add_parser("places", help="GET /v1/places: find params.place and the registered phone (free; 30/min)")
-    s.add_argument("query", help="business name with area (e.g. '어글리베이커리 망원') or its phone number")
-
     s = sub.add_parser("quote", help="POST /v1/quotes (free; returns quote_id valid 10 min)")
     s.add_argument("--body", required=True, help=body_help + " with task_type, params, deadline[, proof_requirement]")
 
@@ -482,7 +477,7 @@ def main(argv=None):
     try:
         args = build_parser().parse_args(argv)
         if not args.command:
-            raise CliError("CLI_USAGE", "missing COMMAND (connect, connect-finish, disconnect, places, types, account, quote, create, status, wait, answer, cancel)", EXIT_USAGE, retryable=False)
+            raise CliError("CLI_USAGE", "missing COMMAND (connect, connect-finish, disconnect, types, account, quote, create, status, wait, answer, cancel)", EXIT_USAGE, retryable=False)
         emit(run(args), EXIT_OK)
     except CliError as e:
         emit(e.to_json(), e.exit_code)
